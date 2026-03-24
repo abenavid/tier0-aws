@@ -1,0 +1,35 @@
+---
+- name: Parse repository .env into a dict (if .env exists)
+  ansible.builtin.shell: |
+    {{ ansible_python_interpreter | quote }} <<'PY'
+    import json
+    import pathlib
+
+    root = pathlib.Path(r"{{ playbook_dir }}").resolve().parent
+    p = root / ".env"
+    env = {}
+    if p.is_file():
+        for line in p.read_text().splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if "=" not in line:
+                continue
+            k, _, v = line.partition("=")
+            k = k.strip()
+            v = v.strip()
+            if len(v) >= 2 and ((v[0] == v[-1] == '"') or (v[0] == v[-1] == "'")):
+                v = v[1:-1]
+            env[k] = v
+    print(json.dumps(env))
+    PY
+  args:
+    executable: /bin/bash
+  register: tier0_dotenv_load
+  changed_when: false
+  tags: [always]
+
+- name: Expose .env key/value pairs to this play (for module environment)
+  ansible.builtin.set_fact:
+    tier0_dotenv_env: "{{ tier0_dotenv_load.stdout | trim | from_json }}"
+  tags: [always]

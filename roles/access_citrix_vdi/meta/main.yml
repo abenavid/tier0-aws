@@ -1,0 +1,9 @@
+---
+galaxy_info:
+  role_name: access_citrix_vdi
+  author: tier0-aws scaffold
+  description: DR layer 5 stub — Citrix / VDI platforms (no automation).
+  license: MIT
+  min_ansible_version: "2.15"
+
+dependencies: []

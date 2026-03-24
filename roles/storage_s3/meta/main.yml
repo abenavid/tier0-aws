@@ -1,0 +1,9 @@
+---
+galaxy_info:
+  role_name: storage_s3
+  author: tier0-aws scaffold
+  description: Optional S3 bucket for state/logs with conservative defaults.
+  license: MIT
+  min_ansible_version: "2.15"
+
+dependencies: []

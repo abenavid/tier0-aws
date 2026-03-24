@@ -1,0 +1,9 @@
+---
+galaxy_info:
+  role_name: applications_file_services
+  author: tier0-aws scaffold
+  description: DR layer 6 stub — enterprise file services (no automation).
+  license: MIT
+  min_ansible_version: "2.15"
+
+dependencies: []

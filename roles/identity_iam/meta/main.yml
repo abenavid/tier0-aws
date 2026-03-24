@@ -1,0 +1,9 @@
+---
+galaxy_info:
+  role_name: identity_iam
+  author: tier0-aws scaffold
+  description: IAM operator group placeholders and optional OIDC stub.
+  license: MIT
+  min_ansible_version: "2.15"
+
+dependencies: []

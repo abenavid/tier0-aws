@@ -1,0 +1,8 @@
+---
+# DR stack layer 3 — RADIUS (diagram). No resources created here.
+- name: Stub — RADIUS extension point
+  ansible.builtin.debug:
+    msg: >-
+      tier0_radius_stub_enabled=true: integrate Cisco ISE, FreeRADIUS, or AWS Client VPN
+      authentication backends in application-specific playbooks. See templates/dr_extension_vars.yml.j2
+  when: tier0_radius_stub_enabled | bool

@@ -1,0 +1,9 @@
+---
+galaxy_info:
+  role_name: identity_directory
+  author: tier0-aws scaffold
+  description: DR layer 3 stub — Active Directory / LDAP (no automation).
+  license: MIT
+  min_ansible_version: "2.15"
+
+dependencies: []

@@ -1,0 +1,9 @@
+---
+galaxy_info:
+  role_name: applications_line_of_business
+  author: tier0-aws scaffold
+  description: DR layer 6 stub — call center, SCADA/Cimplicity-style industrial apps (no automation).
+  license: MIT
+  min_ansible_version: "2.15"
+
+dependencies: []

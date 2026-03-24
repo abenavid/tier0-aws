@@ -1,0 +1,56 @@
+---
+- name: EC2 / VMs (disabled — see README)
+  ansible.builtin.debug:
+    msg: >-
+      EC2 VMs skipped (tier0_ec2_enabled=false). Set tier0_ec2_enabled=true and define tier0_ec2_vms with
+      name, instance_type, subnet_placement or subnet_id, and either ami or os (rhel|windows for AMI lookup).
+    verbosity: 1
+  when: not (tier0_ec2_enabled | bool)
+
+- name: EC2 VM layer
+  when: tier0_ec2_enabled | bool
+  block:
+    - name: Require VPC and subnet facts
+      ansible.builtin.assert:
+        that:
+          - tier0_vpc_id is defined
+          - tier0_public_subnet_ids is defined
+          - tier0_private_subnet_ids is defined
+        fail_msg: >-
+          Run --tags vpc (or full play) before ec2_vms so subnet IDs exist.
+
+    - name: Require placeholder SG id when using default SG attachment
+      ansible.builtin.assert:
+        that:
+          - tier0_placeholder_internal_sg_id is defined
+        fail_msg: >-
+          tier0_placeholder_internal_sg_id missing. Run networking_security_groups or set tier0_ec2_default_to_placeholder_sg=false and supply security_groups per VM.
+      when: tier0_ec2_default_to_placeholder_sg | bool
+
+    - name: No VM definitions while EC2 is enabled
+      ansible.builtin.debug:
+        msg: >-
+          tier0_ec2_enabled=true but tier0_ec2_vms is empty — no instances will be created.
+          Add entries (name, instance_type, os or ami, subnet_placement or subnet_id).
+        verbosity: 1
+      when: tier0_ec2_vms | length == 0
+
+    - name: Validate each VM definition
+      ansible.builtin.assert:
+        that:
+          - item.name is defined and item.name | length > 0
+          - item.instance_type is defined and item.instance_type | length > 0
+          - (item.os is not defined) or (item.os | lower in ['rhel', 'windows'])
+        fail_msg: >-
+          Each tier0_ec2_vms entry needs name and instance_type. Set os to rhel or windows (omit os only when using
+          explicit ami; omitted os defaults to rhel for AMI lookup/tag/wait defaults). For a Windows AMI without lookup, set os: windows.
+      loop: "{{ tier0_ec2_vms }}"
+      loop_control:
+        label: "{{ item.name | default('unnamed') }}"
+
+    - name: Launch EC2 instances from tier0_ec2_vms
+      ansible.builtin.include_tasks: launch_one.yml
+      loop: "{{ tier0_ec2_vms }}"
+      loop_control:
+        loop_var: vm
+        label: "{{ vm.name }}"

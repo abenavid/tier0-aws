@@ -1,0 +1,9 @@
+---
+galaxy_info:
+  role_name: orchestration_dotenv
+  author: tier0-aws scaffold
+  description: Load repository-root .env into tier0_dotenv_env for play module environment.
+  license: MIT
+  min_ansible_version: "2.15"
+
+dependencies: []

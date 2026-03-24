@@ -1,0 +1,9 @@
+---
+galaxy_info:
+  role_name: networking_vpc
+  author: tier0-aws scaffold
+  description: Minimal VPC, subnets, IGW, routing; optional NAT.
+  license: MIT
+  min_ansible_version: "2.15"
+
+dependencies: []

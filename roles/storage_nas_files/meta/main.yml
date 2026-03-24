@@ -1,0 +1,9 @@
+---
+galaxy_info:
+  role_name: storage_nas_files
+  author: tier0-aws scaffold
+  description: DR layer 2 stub — NetApp, NAS, FSx (no automation).
+  license: MIT
+  min_ansible_version: "2.15"
+
+dependencies: []

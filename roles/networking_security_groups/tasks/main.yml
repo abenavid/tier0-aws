@@ -1,0 +1,29 @@
+---
+- name: Require VPC from networking_vpc role (run play with --tags vpc or full tier0)
+  ansible.builtin.assert:
+    that:
+      - tier0_vpc_id is defined
+    fail_msg: >-
+      tier0_vpc_id is undefined. Run the vpc-tagged tasks first (e.g. ansible-playbook playbooks/tier0.yml --tags vpc).
+
+# Ingress: none. Egress: 0.0.0.0/0 is outbound only (not open ingress from the Internet).
+- name: Placeholder internal security group
+  amazon.aws.ec2_security_group:
+    name: "{{ tier0_name_prefix }}-placeholder-internal"
+    description: Tier 0 placeholder - no ingress; egress open (tighten in Phase 2 if required).
+    vpc_id: "{{ tier0_vpc_id }}"
+    rules: []
+    rules_egress:
+      - proto: all
+        from_port: 0
+        to_port: 0
+        cidr_ip: 0.0.0.0/0
+    tags:
+      Name: "{{ tier0_name_prefix }}-placeholder-internal"
+      Tier: tier0
+    state: present
+  register: tier0_placeholder_sg_result
+
+- name: Expose placeholder security group id for EC2 and other roles
+  ansible.builtin.set_fact:
+    tier0_placeholder_internal_sg_id: "{{ tier0_placeholder_sg_result.group_id }}"

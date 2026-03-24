@@ -1,0 +1,8 @@
+---
+# DR stack layer 4 — database & data services (diagram). No databases are provisioned here.
+- name: Stub — relational / enterprise database recovery extension point
+  ansible.builtin.debug:
+    msg: >-
+      tier0_database_relational_enabled=true: add RDS restore, Aurora failover, DMS, or
+      on-prem SQL Server/Oracle/Exadata runbooks. See templates/extra_vars.example.yml.j2
+  when: tier0_database_relational_enabled | bool

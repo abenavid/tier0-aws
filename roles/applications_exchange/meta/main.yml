@@ -1,0 +1,9 @@
+---
+galaxy_info:
+  role_name: applications_exchange
+  author: tier0-aws scaffold
+  description: DR layer 6 stub — Microsoft Exchange recovery (no automation).
+  license: MIT
+  min_ansible_version: "2.15"
+
+dependencies: []

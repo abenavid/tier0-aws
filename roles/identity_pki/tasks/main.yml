@@ -1,0 +1,8 @@
+---
+# DR stack layer 3 — PKI (diagram). No certificates or CAs are created here.
+- name: Stub — PKI / certificate extension point
+  ansible.builtin.debug:
+    msg: >-
+      tier0_pki_stub_enabled=true: add ACM PCA, certificate import, or on-prem PKI DR procedures.
+      See templates/dr_extension_vars.yml.j2
+  when: tier0_pki_stub_enabled | bool

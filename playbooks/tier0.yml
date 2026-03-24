@@ -1,40 +1,84 @@
 ---
-# Tier 0: account-level foundation + shared networking primitives (no app workloads).
-# Safe default: VPC + IAM placeholders only. Flip booleans in group_vars or extra-vars for Phase 2.
+# Tier 0 + DR dependency order (bottom → top). Tags dr_layer_* mirror the recovery stack.
+# Role directories use <layer>_<service> (e.g. networking_vpc, storage_s3, validation_recovery).
+#
+# Layer 1 — Network foundation: VPC, SG, endpoints, VPN, load balancers.
+# Layer 2 — Data storage & backup: KMS, S3, backup/NAS stubs, CloudTrail/Config.
+# Layer 3 — Identity & core infra: IAM, AD/DNS/NTP/PKI/RADIUS stubs, security-product reminders.
+# Layer 4 — Database & data services: relational DB stub (RDS/SQL/Oracle/Exadata-shaped).
+# Layer 5 — User access / remote: EC2, Citrix/VDI stub.
+# Layer 6 — Business applications: Exchange, file services, line-of-business stubs.
+# Layer 7 — Automated recovery validation: validation_recovery (API checks).
+#
+# Stub roles (tier0_*_enabled flags default false) only emit debug hints unless you extend them.
 #
 # Examples:
 #   ansible-galaxy collection install -r requirements.yml
 #   export AWS_PROFILE=your-dev-profile
 #   ansible-playbook playbooks/tier0.yml --check
-#   ansible-playbook playbooks/tier0.yml --tags vpc
-#   ansible-playbook playbooks/tier0.yml --tags iam
-#   ansible-playbook playbooks/tier0.yml --tags vpc,security_groups,vms
+#   ansible-playbook playbooks/tier0.yml --tags dr_layer_1_network
+#   ansible-playbook playbooks/tier0.yml --tags dr_layer_1_network,dr_layer_7_validation -e tier0_dr_validation_enabled=true
+#
+# Repository-root .env is loaded by role orchestration_dotenv (same idea as scripts/with-env.sh) so boto3 sees AWS_* without a wrapper.
 #
 - name: Tier 0 AWS foundation (scaffold)
   hosts: tier0
   connection: local
   gather_facts: false
+  environment: "{{ tier0_dotenv_env | default({}) }}"
   module_defaults:
     group/aws:
       region: "{{ tier0_aws_region }}"
   roles:
-    - role: tier0_vpc
-      tags: [vpc, tier0]
-    - role: tier0_security_groups
-      tags: [vpc, security_groups, tier0]
-    - role: tier0_ec2_vms
-      tags: [vms, ec2, compute, tier0]
-    - role: tier0_vpc_endpoints
-      tags: [endpoints, vpc, tier0]
-    - role: tier0_iam
-      tags: [iam, tier0]
-    - role: tier0_s3
-      tags: [logging, s3, tier0]
-    - role: tier0_kms
-      tags: [kms, tier0]
-    - role: tier0_cloudtrail
-      tags: [logging, cloudtrail, tier0]
-    - role: tier0_config
-      tags: [logging, config, tier0]
-    - role: tier0_security_services
-      tags: [security, guardduty, security_hub, inspector, tier0]
+    - role: orchestration_dotenv
+      tags: [always]
+    - role: networking_vpc
+      tags: [vpc, tier0, dr_layer_1_network]
+    - role: networking_security_groups
+      tags: [vpc, security_groups, tier0, dr_layer_1_network]
+    - role: networking_vpc_endpoints
+      tags: [endpoints, vpc, tier0, dr_layer_1_network]
+    - role: networking_vpn
+      tags: [vpn, tier0, dr_layer_1_network]
+    - role: networking_load_balancers
+      tags: [load_balancer, elb, tier0, dr_layer_1_network]
+    - role: storage_kms
+      tags: [kms, tier0, dr_layer_2_storage]
+    - role: storage_s3
+      tags: [logging, s3, tier0, dr_layer_2_storage]
+    - role: storage_backup
+      tags: [backup, tier0, dr_layer_2_storage]
+    - role: storage_nas_files
+      tags: [nas, fsx, tier0, dr_layer_2_storage]
+    - role: compliance_cloudtrail
+      tags: [logging, cloudtrail, tier0, dr_layer_2_compliance]
+    - role: compliance_config
+      tags: [logging, config, tier0, dr_layer_2_compliance]
+    - role: identity_iam
+      tags: [iam, tier0, dr_layer_3_identity]
+    - role: identity_directory
+      tags: [directory, ad, tier0, dr_layer_3_identity]
+    - role: identity_dns
+      tags: [dns, route53, tier0, dr_layer_3_identity]
+    - role: identity_ntp
+      tags: [ntp, time, tier0, dr_layer_3_identity]
+    - role: identity_pki
+      tags: [pki, acm, tier0, dr_layer_3_identity]
+    - role: identity_radius
+      tags: [radius, tier0, dr_layer_3_identity]
+    - role: identity_security_services
+      tags: [security, guardduty, security_hub, inspector, tier0, dr_layer_3_security_services]
+    - role: database_relational
+      tags: [database, rds, tier0, dr_layer_4_database]
+    - role: access_ec2_vms
+      tags: [vms, ec2, compute, tier0, dr_layer_5_user_access]
+    - role: access_citrix_vdi
+      tags: [citrix, vdi, tier0, dr_layer_5_user_access]
+    - role: applications_exchange
+      tags: [exchange, tier0, dr_layer_6_applications]
+    - role: applications_file_services
+      tags: [file_services, dfs, tier0, dr_layer_6_applications]
+    - role: applications_line_of_business
+      tags: [loy, business_apps, tier0, dr_layer_6_applications]
+    - role: validation_recovery
+      tags: [dr_validation, tier0, dr_layer_7_validation]

@@ -1,0 +1,8 @@
+---
+# DR stack layer 1 — load balancers (diagram). No resources created here.
+- name: Stub — load balancer extension point
+  ansible.builtin.debug:
+    msg: >-
+      tier0_load_balancers_enabled=true: implement amazon.aws.elb_application_lb / community.aws.elb_network_lb
+      (or GWLB) after subnets and security groups exist. See templates/dr_extension_vars.yml.j2
+  when: tier0_load_balancers_enabled | bool

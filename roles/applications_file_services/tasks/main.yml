@@ -1,0 +1,8 @@
+---
+# DR stack layer 6 — file services (diagram). No resources created here.
+- name: Stub — file services / DFS extension point
+  ansible.builtin.debug:
+    msg: >-
+      tier0_file_services_stub_enabled=true: add DFS-R, SMB shares on EC2/FSx,
+      or replication validation steps. See templates/extra_vars.example.yml.j2
+  when: tier0_file_services_stub_enabled | bool

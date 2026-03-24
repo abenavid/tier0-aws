@@ -1,0 +1,8 @@
+---
+# DR stack layer 3 — NTP (diagram). AWS provides Amazon Time Sync at 169.254.169.123; no API resources here.
+- name: Stub — NTP / chrony baseline extension point
+  ansible.builtin.debug:
+    msg: >-
+      tier0_ntp_baseline_enabled=true: enforce chrony/systemd-timesyncd via host management,
+      document PTP for HPC, or validate time skew in validation_recovery. See templates/dr_extension_vars.yml.j2
+  when: tier0_ntp_baseline_enabled | bool

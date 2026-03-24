@@ -1,0 +1,8 @@
+---
+# DR stack layer 6 — industrial / call center / custom business platforms (diagram).
+- name: Stub — line-of-business application extension point
+  ansible.builtin.debug:
+    msg: >-
+      tier0_loy_applications_stub_enabled=true: add vendor playbooks for Cimplicity, contact center,
+      or ERP cutover; keep dependencies ordered below database and access layers. See templates/extra_vars.example.yml.j2
+  when: tier0_loy_applications_stub_enabled | bool

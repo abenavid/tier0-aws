@@ -1,0 +1,3 @@
+---
+# When true, assert VPC (and optional SG) exist via AWS API — run after network + SG roles.
+tier0_dr_validation_enabled: false

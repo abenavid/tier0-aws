@@ -1,0 +1,9 @@
+---
+galaxy_info:
+  role_name: networking_vpn
+  author: tier0-aws scaffold
+  description: DR layer 1 stub — Site-to-Site VPN, Client VPN, TGW (no automation).
+  license: MIT
+  min_ansible_version: "2.15"
+
+dependencies: []

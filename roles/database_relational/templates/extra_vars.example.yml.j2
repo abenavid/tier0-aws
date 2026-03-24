@@ -1,0 +1,15 @@
+# Application-specific DR recipe — copy into group_vars or -e @file (edit values).
+# tier0_database_relational_enabled: true
+#
+# aws_rds:
+#   restore_from_snapshot:
+#     db_instance_identifier: app-db-dr
+#     snapshot_identifier: pre-cutover-snap
+#
+# on_prem_oracle_exadata:
+#   cluster_name: ""
+#   recovery_runbook_url: ""
+#
+# sql_server_always_on:
+#   listener_dns: ""
+#   replica_nodes: []

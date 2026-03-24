@@ -1,0 +1,8 @@
+---
+galaxy_info:
+  role_name: validation_recovery
+  author: tier0-aws
+  description: Optional post-recovery checks (DR stack layer 7).
+  license: MIT
+  min_ansible_version: "2.15"
+dependencies: []

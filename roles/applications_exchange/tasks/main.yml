@@ -1,0 +1,8 @@
+---
+# DR stack layer 6 — business applications: Exchange (diagram). No resources created here.
+- name: Stub — Exchange / messaging extension point
+  ansible.builtin.debug:
+    msg: >-
+      tier0_exchange_stub_enabled=true: add DAG recovery, mailbox database replay,
+      or M365 cutover tasks in a dedicated playbook. See templates/extra_vars.example.yml.j2
+  when: tier0_exchange_stub_enabled | bool

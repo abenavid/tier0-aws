@@ -1,0 +1,41 @@
+---
+# Layer 7 — Automated Recovery Validation: confirm foundation resources exist in AWS API.
+- name: DR validation (disabled — set tier0_dr_validation_enabled=true)
+  ansible.builtin.debug:
+    msg: >-
+      DR validation skipped (tier0_dr_validation_enabled=false). Enable to run API checks after prior roles
+      (VPC, optional security group).
+    verbosity: 1
+  when: not (tier0_dr_validation_enabled | bool)
+
+- name: DR validation checks
+  when: tier0_dr_validation_enabled | bool
+  block:
+    - name: Require VPC id from networking_vpc (run with dr_layer_1_network or full play first)
+      ansible.builtin.assert:
+        that:
+          - tier0_vpc_id is defined
+          - tier0_vpc_id | length > 0
+        fail_msg: >-
+          tier0_vpc_id is undefined. Run --tags dr_layer_1_network or the full play before dr_layer_7_validation.
+
+    - name: Verify VPC exists in-region
+      amazon.aws.ec2_vpc_net_info:
+        vpc_ids:
+          - "{{ tier0_vpc_id }}"
+      register: tier0_dr_vpc_check
+      failed_when: tier0_dr_vpc_check.vpcs | default([]) | length == 0
+
+    - name: Verify placeholder security group exists (when fact is set)
+      amazon.aws.ec2_security_group_info:
+        filters:
+          group-id: "{{ tier0_placeholder_internal_sg_id }}"
+      register: tier0_dr_sg_check
+      failed_when: tier0_dr_sg_check.security_groups | default([]) | length == 0
+      when: tier0_placeholder_internal_sg_id is defined
+
+    - name: DR validation summary
+      ansible.builtin.debug:
+        msg: >-
+          Layer 7 validation passed: VPC {{ tier0_vpc_id }} present in {{ tier0_aws_region }}.
+          {% if tier0_placeholder_internal_sg_id is defined %}Placeholder SG verified.{% endif %}

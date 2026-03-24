@@ -1,0 +1,9 @@
+---
+galaxy_info:
+  role_name: identity_pki
+  author: tier0-aws scaffold
+  description: DR layer 3 stub — PKI / ACM / private CA (no automation).
+  license: MIT
+  min_ansible_version: "2.15"
+
+dependencies: []

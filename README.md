@@ -4,24 +4,27 @@ Minimal [Ansible](https://docs.ansible.com/) layout for **Tier 0** AWS: account-
 
 ## Layout
 
+Roles under `roles/` are named `<DR-layer>_<service>` (for example `networking_vpc`, `storage_s3`, `validation_recovery`). Additional **stub roles** mirror the DR dependency diagram (VPN, LB, backup, NAS, AD/DNS/NTP/PKI/RADIUS, databases, Citrix/VDI, Exchange, file services, line-of-business): each has `defaults/main.yml` with a `tier0_*_enabled` flag (default `false`) and `templates/*.j2` outlines—no cloud resources unless you extend the role.
+
 ```text
 ansible.cfg
+Makefile
+scripts/with-env.sh
 requirements.yml
 inventory/hosts.ini
 inventory/group_vars/all.yml
 inventory/group_vars/vault.yml.example
 playbooks/tier0.yml
 roles/
-  tier0_vpc/
-  tier0_security_groups/
-  tier0_ec2_vms/
-  tier0_vpc_endpoints/
-  tier0_iam/
-  tier0_s3/
-  tier0_kms/
-  tier0_cloudtrail/
-  tier0_config/
-  tier0_security_services/
+  orchestration_dotenv/
+  networking_vpc/ networking_security_groups/ networking_vpc_endpoints/ networking_vpn/ networking_load_balancers/
+  storage_kms/ storage_s3/ storage_backup/ storage_nas_files/
+  compliance_cloudtrail/ compliance_config/
+  identity_iam/ identity_directory/ identity_dns/ identity_ntp/ identity_pki/ identity_radius/ identity_security_services/
+  database_relational/
+  access_ec2_vms/ access_citrix_vdi/
+  applications_exchange/ applications_file_services/ applications_line_of_business/
+  validation_recovery/
 examples/tier0-extra-vars-all-gates-false.yml
 ```
 
@@ -29,7 +32,12 @@ examples/tier0-extra-vars-all-gates-false.yml
 
 - Ansible **2.15+** (ansible-core with collections support).
 - Python **3.9+** on the controller.
-- `boto3` / `botocore` for the interpreter Ansible uses on `localhost` (e.g. `python3 -m venv .venv && .venv/bin/pip install boto3 botocore` and set `ansible_python_interpreter` in inventory if needed). Homebrew Python often requires a venv instead of `pip install --user`.
+- `boto3` / `botocore` in a **project virtualenv** (Homebrew Python is PEP 668 and blocks system-wide `pip install`). `inventory/group_vars/all.yml` sets `ansible_python_interpreter` to `.venv/bin/python`. One-time setup from the repo root:
+  ```bash
+  python3 -m venv .venv
+  .venv/bin/pip install boto3 botocore packaging
+  ```
+  (`packaging` silences an optional version-check warning from the AWS collections.)
 
 ## Install collections
 
@@ -41,7 +49,18 @@ ansible-galaxy collection install -r requirements.yml
 
 ## AWS credentials
 
-Use the standard AWS SDK chain (environment variables, `~/.aws/credentials`, or instance role). Typical local workflow:
+Use the standard AWS SDK chain (environment variables, `~/.aws/credentials`, or instance role). Ansible does **not** read `.env` files by itself; boto3 only sees variables in the shell environment.
+
+**Optional — load a repo-root `.env` before Ansible:** keep secrets out of git (`.env` is gitignored) and run via the wrapper or Make:
+
+```bash
+chmod +x scripts/with-env.sh   # once
+./scripts/with-env.sh ansible-playbook playbooks/tier0.yml --check
+# or
+make tier0-check
+```
+
+Without `.env`, use profiles or exports as usual:
 
 ```bash
 export AWS_PROFILE=your-dev-profile
@@ -65,12 +84,13 @@ Everything “expensive” or security-product-related is behind booleans defaul
 
 | Tag            | Roles / scope                                      |
 |----------------|----------------------------------------------------|
-| `vpc`          | `tier0_vpc`, `tier0_security_groups`, `tier0_vpc_endpoints` |
-| `vms`, `ec2`, `compute` | `tier0_ec2_vms` (requires VPC + placeholder SG facts) |
-| `iam`          | `tier0_iam`                                        |
-| `logging`      | `tier0_s3`, `tier0_cloudtrail`, `tier0_config`    |
-| `endpoints`    | `tier0_vpc_endpoints`                             |
+| `vpc`          | `networking_vpc`, `networking_security_groups`, `networking_vpc_endpoints` |
+| `vms`, `ec2`, `compute` | `access_ec2_vms` (requires VPC + placeholder SG facts) |
+| `iam`          | `identity_iam`                                    |
+| `logging`      | `storage_s3`, `compliance_cloudtrail`, `compliance_config` |
+| `endpoints`    | `networking_vpc_endpoints`                        |
 | `s3`, `kms`, `cloudtrail`, `config`, `security`, … | Finer-grained tags on roles (see `playbooks/tier0.yml`) |
+| `dr_layer_*` | Layer tags (`dr_layer_1_network` … `dr_layer_7_validation`) for recovery ordering |
 
 Examples:
 

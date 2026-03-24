@@ -1,0 +1,8 @@
+---
+# DR stack layer 5 — Citrix, VDI (diagram). No resources created here.
+- name: Stub — Citrix / VDI extension point
+  ansible.builtin.debug:
+    msg: >-
+      tier0_citrix_vdi_stub_enabled=true: automate StoreFront, Delivery Controllers, or
+      WorkSpaces/APP streaming in vendor-specific collections or runbooks. See templates/extra_vars.example.yml.j2
+  when: tier0_citrix_vdi_stub_enabled | bool

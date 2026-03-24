@@ -1,0 +1,8 @@
+---
+# DR stack layer 2 — backup systems (diagram). No resources created here.
+- name: Stub — backup / restore orchestration extension point
+  ansible.builtin.debug:
+    msg: >-
+      tier0_backup_platform_enabled=true: wire AWS Backup vaults/plans, EBS/RDS snapshots, or
+      third-party backup APIs in a dedicated role. See templates/dr_extension_vars.yml.j2
+  when: tier0_backup_platform_enabled | bool

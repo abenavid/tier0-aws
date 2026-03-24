@@ -29,6 +29,22 @@ tier0_endpoints_enabled: false
 tier0_vpc_endpoint_s3_gateway: false
 tier0_vpc_endpoint_dynamodb_gateway: false
 
+tier0_networking_vpn_enabled: false
+tier0_load_balancers_enabled: false
+tier0_backup_platform_enabled: false
+tier0_nas_files_stub_enabled: false
+tier0_directory_services_enabled: false
+tier0_dns_services_enabled: false
+tier0_ntp_baseline_enabled: false
+tier0_pki_stub_enabled: false
+tier0_radius_stub_enabled: false
+tier0_database_relational_enabled: false
+tier0_citrix_vdi_stub_enabled: false
+tier0_exchange_stub_enabled: false
+tier0_file_services_stub_enabled: false
+tier0_loy_applications_stub_enabled: false
+tier0_dr_validation_enabled: false
+
 tier0_guardduty_enabled: false
 tier0_security_hub_enabled: false
 tier0_inspector_enabled: false

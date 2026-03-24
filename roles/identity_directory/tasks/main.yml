@@ -1,0 +1,8 @@
+---
+# DR stack layer 3 — directory services (diagram). No resources created here.
+- name: Stub — Active Directory / directory recovery extension point
+  ansible.builtin.debug:
+    msg: >-
+      tier0_directory_services_enabled=true: add AWS Directory Service, Managed AD, AD Connector,
+      or on-prem DC restore runbooks. See templates/dr_extension_vars.yml.j2
+  when: tier0_directory_services_enabled | bool

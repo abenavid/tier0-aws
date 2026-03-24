@@ -1,0 +1,8 @@
+---
+# DR stack layer 3 — DNS (diagram). No resources created here.
+- name: Stub — DNS extension point
+  ansible.builtin.debug:
+    msg: >-
+      tier0_dns_services_enabled=true: add Route53 hosted zones, resolver rules, or
+      on-prem DNS delegation tasks in a dedicated playbook. See templates/dr_extension_vars.yml.j2
+  when: tier0_dns_services_enabled | bool

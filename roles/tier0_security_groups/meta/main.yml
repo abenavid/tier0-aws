@@ -1,9 +1,0 @@
----
-galaxy_info:
-  role_name: tier0_security_groups
-  author: tier0-aws scaffold
-  description: Placeholder security groups (no open ingress).
-  license: MIT
-  min_ansible_version: "2.15"
-
-dependencies: []

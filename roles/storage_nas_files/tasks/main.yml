@@ -1,0 +1,8 @@
+---
+# DR stack layer 2 — enterprise NAS / file appliances (diagram). No resources created here.
+- name: Stub — NAS / third-party file storage extension point
+  ansible.builtin.debug:
+    msg: >-
+      tier0_nas_files_stub_enabled=true: integrate NetApp ONTAP APIs, FSx for ONTAP/Windows,
+      or on-prem NAS failovers outside this scaffold. See templates/dr_extension_vars.yml.j2
+  when: tier0_nas_files_stub_enabled | bool
