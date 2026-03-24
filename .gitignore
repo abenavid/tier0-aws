@@ -4,3 +4,4 @@
 vault_pass.txt
 **/vault.yml
 !**/vault.yml.example
+.env
