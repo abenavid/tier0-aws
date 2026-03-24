@@ -1,0 +1,3 @@
+---
+# Defaults are overridden by group_vars / extra-vars.
+tier0_vpc_tags: {}

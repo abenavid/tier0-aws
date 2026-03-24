@@ -1,0 +1,9 @@
+---
+galaxy_info:
+  role_name: tier0_cloudtrail
+  author: tier0-aws scaffold
+  description: CloudTrail trail (gated; requires S3 bucket + policy in real use).
+  license: MIT
+  min_ansible_version: "2.15"
+
+dependencies: []

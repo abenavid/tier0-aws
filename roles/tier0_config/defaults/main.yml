@@ -1,0 +1,11 @@
+---
+tier0_config_trust_policy:
+  Version: "2012-10-17"
+  Statement:
+    - Effect: Allow
+      Principal:
+        Service: config.amazonaws.com
+      Action: sts:AssumeRole
+
+tier0_config_managed_policy_arns:
+  - arn:aws:iam::aws:policy/service-role/AWS_ConfigRole

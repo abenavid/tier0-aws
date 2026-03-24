@@ -1,0 +1,120 @@
+# Tier 0 AWS (Ansible scaffold)
+
+Minimal [Ansible](https://docs.ansible.com/) layout for **Tier 0** AWS: account-level foundation and shared networking primitives (VPC, baseline IAM placeholders, optional logging/KMS/S3, **optional gated EC2 VMs**). It does **not** deploy application patterns (no ECS/EKS, RDS, ACM issuance, or Route53 association).
+
+## Layout
+
+```text
+ansible.cfg
+requirements.yml
+inventory/hosts.ini
+inventory/group_vars/all.yml
+inventory/group_vars/vault.yml.example
+playbooks/tier0.yml
+roles/
+  tier0_vpc/
+  tier0_security_groups/
+  tier0_ec2_vms/
+  tier0_vpc_endpoints/
+  tier0_iam/
+  tier0_s3/
+  tier0_kms/
+  tier0_cloudtrail/
+  tier0_config/
+  tier0_security_services/
+examples/tier0-extra-vars-all-gates-false.yml
+```
+
+## Prerequisites
+
+- Ansible **2.15+** (ansible-core with collections support).
+- Python **3.9+** on the controller.
+- `boto3` / `botocore` for the interpreter Ansible uses on `localhost` (e.g. `python3 -m venv .venv && .venv/bin/pip install boto3 botocore` and set `ansible_python_interpreter` in inventory if needed). Homebrew Python often requires a venv instead of `pip install --user`.
+
+## Install collections
+
+Pinned versions live in `requirements.yml` (`amazon.aws`, `community.aws`).
+
+```bash
+ansible-galaxy collection install -r requirements.yml
+```
+
+## AWS credentials
+
+Use the standard AWS SDK chain (environment variables, `~/.aws/credentials`, or instance role). Typical local workflow:
+
+```bash
+export AWS_PROFILE=your-dev-profile
+export AWS_REGION=us-east-1   # optional if tier0_aws_region is set
+ansible-playbook playbooks/tier0.yml --check
+```
+
+The play targets `localhost` with `connection: local`; the **AWS region** comes from `tier0_aws_region` in `inventory/group_vars/all.yml` (and `module_defaults` in the playbook).
+
+## Safe default behavior
+
+With defaults, the main playbook creates **only**:
+
+- A VPC with public + private subnets across up to three AZs, an Internet Gateway, and route tables (private subnets have **no** default route to a NAT gateway unless you enable NAT).
+- An IAM **group** placeholder (`tier0-operators-readonly`) with **no** attached managed policies until you add ARNs.
+- A **placeholder security group** with **no ingress**; egress allows all destinations (see security note below).
+
+Everything “expensive” or security-product-related is behind booleans defaulting to **`false`**: NAT, **EC2 VMs**, S3 bucket, KMS CMK, CloudTrail, AWS Config, VPC gateway endpoints, GuardDuty, Security Hub, Inspector.
+
+## Tags
+
+| Tag            | Roles / scope                                      |
+|----------------|----------------------------------------------------|
+| `vpc`          | `tier0_vpc`, `tier0_security_groups`, `tier0_vpc_endpoints` |
+| `vms`, `ec2`, `compute` | `tier0_ec2_vms` (requires VPC + placeholder SG facts) |
+| `iam`          | `tier0_iam`                                        |
+| `logging`      | `tier0_s3`, `tier0_cloudtrail`, `tier0_config`    |
+| `endpoints`    | `tier0_vpc_endpoints`                             |
+| `s3`, `kms`, `cloudtrail`, `config`, `security`, … | Finer-grained tags on roles (see `playbooks/tier0.yml`) |
+
+Examples:
+
+```bash
+ansible-playbook playbooks/tier0.yml --tags vpc,iam
+ansible-playbook playbooks/tier0.yml --tags endpoints
+ansible-playbook playbooks/tier0.yml --tags vpc,security_groups,vms
+```
+
+**Note:** `--tags endpoints` or `--tags security_groups` requires VPC facts (`tier0_vpc_id`, `tier0_private_route_table_id`). Run `--tags vpc` first or use the full play.
+
+**VMs:** `--tags vms` needs `tier0_ec2_enabled=true`, a non-empty `tier0_ec2_vms` list, and facts from **`vpc` + `security_groups`** (`tier0_public_subnet_ids`, `tier0_private_subnet_ids`, `tier0_placeholder_internal_sg_id`). Example: `--tags vpc,security_groups,vms`.
+
+## Phase 2 variables (flip when ready)
+
+| Variable | Effect |
+|----------|--------|
+| `tier0_nat_enabled` | Adds EIP + NAT Gateway in the first public subnet; private route table gets `0.0.0.0/0` → NAT. |
+| `tier0_s3_log_bucket_enabled` + `tier0_s3_bucket_name` | Creates an S3 bucket with **block public access**; optional `tier0_s3_versioning`, `tier0_s3_encryption`, `tier0_s3_attach_policy_template`. |
+| `tier0_kms_cmk_enabled` | Creates a CMK; `tier0_kms_enable_key_rotation` (default `false`) controls rotation. |
+| `tier0_cloudtrail_enabled` + `tier0_cloudtrail_s3_bucket` | Creates a trail via `amazon.aws.cloudtrail`. You must still apply AWS’s **CloudTrail bucket policy** to the target bucket (not included here). |
+| `tier0_config_enabled` + `tier0_config_s3_bucket` | Creates Config IAM role, recorder, and delivery channel. Extend **S3 bucket policy** for Config and complete recorder startup per AWS docs. |
+| `tier0_endpoints_enabled` | Master switch; set `tier0_vpc_endpoint_s3_gateway` / `tier0_vpc_endpoint_dynamodb_gateway` to create gateway endpoints. |
+| `tier0_ec2_enabled` + `tier0_ec2_vms` | Launches **EC2** instances (`name`, `instance_type`, `subnet_id` or `subnet_placement`). **OS:** set `os: rhel` or `os: windows` and omit `ami` to pick the **latest** matching image via `ec2_ami_info` (RHEL: Red Hat owner `309956199498`, name glob `RHEL-<major>*x86_64*` or `*aarch64*` when `architecture: arm64`; Windows: owner `amazon`, `Windows_Server-<ver>-English-Full-Base-*`). Or set **`ami`** explicitly; if you omit `os`, it defaults to **rhel** for lookup/tags/wait. Optional: `key_name`, `assign_public_ip`, `security_groups`, `user_data` (use **vault** for secrets), `imdsv2_required`, `rhel_major_version`, `windows_server_version`, `wait_timeout`. |
+| `tier0_ec2_default_to_placeholder_sg` | When `true` (default), attach the Tier 0 placeholder SG unless a VM sets `security_groups`. |
+| `tier0_ec2_imdsv2_required` | When `true`, new instances get IMDSv2-only metadata unless a VM overrides with `imdsv2_required`. |
+| `tier0_iam_operator_groups[].managed_policy_arns` | Attach read-only or operator AWS managed policy ARNs. |
+| `tier0_oidc_provider_*` + `tier0_oidc_provider_enabled` | **Stub only** in pinned collections: no OIDC provider resource is created; use Console/TF/CFN or extend the playbooks. |
+
+`examples/tier0-extra-vars-all-gates-false.yml` lists the gate variables explicitly set to false for copy/paste clarity.
+
+## Security notes
+
+- **Ingress:** The placeholder security group defines **no** inbound rules (so **no SSH/RDP** from the Internet by default). **Egress** is `0.0.0.0/0` (all protocols), which is a common default for outbound-only traffic; tighten in Phase 2 if your standard forbids it. For bastion-style VMs, add a **separate** security group and reference it via `security_groups` on that VM entry.
+
+**RHEL / Windows:** RHEL on-demand AMIs are billed via AWS/Red Hat terms; Windows Server AMIs incur license charges. Neither template opens **RDP (3389)** or **SSH (22)** on the placeholder SG—add rules in Phase 2. For a Windows AMI you provide yourself, set **`os: windows`** so wait timeout and tags match the OS even if you pass **`ami`** explicitly.
+- **Secrets:** Do not commit secrets. Use `ansible-vault` for future sensitive values; see `inventory/group_vars/vault.yml.example`.
+- **Check mode:** Most EC2/IAM/S3 modules support check mode. `community.aws.config_recorder` does **not**; Ansible will **skip** those tasks under `--check` and emit a warning.
+
+## Example runs
+
+```bash
+ansible-galaxy collection install -r requirements.yml
+export AWS_PROFILE=dev-tier0
+ansible-playbook playbooks/tier0.yml --check
+ansible-playbook playbooks/tier0.yml -e @examples/tier0-extra-vars-all-gates-false.yml --check
+```

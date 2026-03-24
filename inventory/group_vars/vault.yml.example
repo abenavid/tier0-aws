@@ -1,0 +1,8 @@
+---
+# Copy to vault.yml alongside this file and encrypt:
+#   cp inventory/group_vars/vault.yml.example inventory/group_vars/vault.yml
+#   ansible-vault encrypt inventory/group_vars/vault.yml
+#
+# Example keys for Phase 2 (no real secrets in git):
+# tier0_external_id: "replace-me"
+# tier0_config_external_id: "replace-me"

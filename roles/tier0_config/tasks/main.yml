@@ -1,0 +1,49 @@
+---
+# community.aws.config_recorder does not support check_mode; Ansible skips those tasks in --check with a warning.
+- name: AWS Config (disabled — see README)
+  ansible.builtin.debug:
+    msg: >-
+      AWS Config skipped. Enable with tier0_config_enabled=true, tier0_config_s3_bucket set, and extend S3
+      bucket policy for config.amazonaws.com per AWS docs.
+    verbosity: 1
+  when: not (tier0_config_enabled | bool)
+
+- name: AWS Config baseline
+  when: tier0_config_enabled | bool
+  block:
+    - name: Require S3 bucket for Config delivery
+      ansible.builtin.assert:
+        that:
+          - tier0_config_s3_bucket | default('') | length > 0
+        fail_msg: Set tier0_config_s3_bucket when tier0_config_enabled is true.
+
+    - name: Gather caller identity (for role ARN)
+      amazon.aws.aws_caller_info:
+      register: tier0_config_caller
+
+    - name: IAM role for Config recorder
+      amazon.aws.iam_role:
+        name: "{{ tier0_config_iam_role_name }}"
+        assume_role_policy_document: "{{ tier0_config_trust_policy }}"
+        managed_policies: "{{ tier0_config_managed_policy_arns }}"
+        tags:
+          Tier: tier0
+          Name: "{{ tier0_config_iam_role_name }}"
+        state: present
+
+    - name: Configuration recorder
+      community.aws.config_recorder:
+        name: "{{ tier0_config_recorder_name }}"
+        role_arn: "arn:aws:iam::{{ tier0_config_caller.account }}:role/{{ tier0_config_iam_role_name }}"
+        recording_group:
+          all_supported: true
+          include_global_types: false
+        state: present
+
+    - name: Delivery channel
+      community.aws.config_delivery_channel:
+        name: "{{ tier0_config_delivery_channel_name }}"
+        s3_bucket: "{{ tier0_config_s3_bucket }}"
+        s3_prefix: "{{ tier0_config_s3_prefix if tier0_config_s3_prefix | length > 0 else omit }}"
+        delivery_frequency: "{{ tier0_config_delivery_frequency }}"
+        state: present

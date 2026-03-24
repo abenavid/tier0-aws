@@ -1,0 +1,43 @@
+---
+# Explicit “all gates off” profile for a dev account (matches role defaults).
+# Usage:
+#   ansible-playbook playbooks/tier0.yml -e @examples/tier0-extra-vars-all-gates-false.yml
+
+tier0_nat_enabled: false
+
+tier0_oidc_provider_enabled: false
+tier0_oidc_provider_url: ""
+tier0_oidc_client_ids: []
+tier0_oidc_thumbprints: []
+
+tier0_s3_log_bucket_enabled: false
+tier0_s3_bucket_name: ""
+tier0_s3_versioning: false
+tier0_s3_encryption: ""
+tier0_s3_attach_policy_template: false
+
+tier0_kms_cmk_enabled: false
+tier0_kms_enable_key_rotation: false
+
+tier0_cloudtrail_enabled: false
+tier0_cloudtrail_s3_bucket: ""
+
+tier0_config_enabled: false
+tier0_config_s3_bucket: ""
+
+tier0_endpoints_enabled: false
+tier0_vpc_endpoint_s3_gateway: false
+tier0_vpc_endpoint_dynamodb_gateway: false
+
+tier0_guardduty_enabled: false
+tier0_security_hub_enabled: false
+tier0_inspector_enabled: false
+
+tier0_ec2_enabled: false
+tier0_ec2_default_to_placeholder_sg: true
+tier0_ec2_imdsv2_required: false
+tier0_ec2_rhel_major_version: 9
+tier0_ec2_windows_server_version: "2022"
+tier0_ec2_linux_wait_timeout: 600
+tier0_ec2_windows_wait_timeout: 1200
+tier0_ec2_vms: []

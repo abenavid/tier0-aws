@@ -1,0 +1,18 @@
+---
+- name: Ensure operator IAM groups exist (managed policies may be empty placeholders)
+  amazon.aws.iam_group:
+    name: "{{ item.name }}"
+    managed_policies: "{{ item.managed_policy_arns | default([]) }}"
+    purge_policies: false
+    state: present
+  loop: "{{ tier0_iam_operator_groups }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+# Pinned amazon.aws 8.x has no idempotent iam_openid_connect_provider module; variables are for Phase 2.
+- name: OIDC stub notice (no IAM OIDC resource created here)
+  ansible.builtin.debug:
+    msg: >-
+      tier0_oidc_provider_enabled=true: use Console/TF/CFN or a newer toolkit to create the OIDC provider;
+      this repo only carries tier0_oidc_provider_url / tier0_oidc_client_ids / tier0_oidc_thumbprints as stubs.
+  when: tier0_oidc_provider_enabled | bool

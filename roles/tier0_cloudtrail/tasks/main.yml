@@ -1,0 +1,32 @@
+---
+- name: CloudTrail (disabled — see README for Phase 2)
+  ansible.builtin.debug:
+    msg: >-
+      CloudTrail skipped. When tier0_cloudtrail_enabled=true, set tier0_cloudtrail_s3_bucket to an existing
+      bucket and attach the AWS-documented CloudTrail bucket policy (not applied in this minimal scaffold).
+    verbosity: 1
+  when: not (tier0_cloudtrail_enabled | bool)
+
+- name: CloudTrail prerequisites
+  when: tier0_cloudtrail_enabled | bool
+  block:
+    - name: Require S3 bucket for CloudTrail
+      ansible.builtin.assert:
+        that:
+          - tier0_cloudtrail_s3_bucket | default('') | length > 0
+        fail_msg: >-
+          tier0_cloudtrail_s3_bucket must be set when tier0_cloudtrail_enabled is true.
+
+    - name: Ensure CloudTrail trail exists
+      amazon.aws.cloudtrail:
+        state: present
+        name: "{{ tier0_cloudtrail_name }}"
+        s3_bucket_name: "{{ tier0_cloudtrail_s3_bucket }}"
+        s3_key_prefix: "{{ tier0_cloudtrail_s3_key_prefix }}"
+        is_multi_region_trail: "{{ tier0_cloudtrail_multi_region }}"
+        enable_logging: true
+        enable_log_file_validation: "{{ tier0_cloudtrail_log_validation }}"
+        purge_tags: false
+        tags:
+          Tier: tier0
+          Name: "{{ tier0_cloudtrail_name }}"

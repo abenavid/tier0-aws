@@ -1,0 +1,26 @@
+---
+# Master gate: when false, no EC2 instances are managed.
+tier0_ec2_enabled: false
+
+# VM list. Each entry needs name, instance_type, subnet_placement or subnet_id, and either:
+#   - ami: explicit AMI id, or
+#   - os: rhel | windows (latest matching marketplace-style AMI is resolved via ec2_ami_info).
+tier0_ec2_vms: []
+
+# Attach the tier0 placeholder SG unless a VM sets security_groups (list of IDs or names).
+tier0_ec2_default_to_placeholder_sg: true
+
+# When true, new instances default to IMDSv2 required unless a VM sets imdsv2_required.
+tier0_ec2_imdsv2_required: false
+
+# RHEL AMI discovery (Red Hat on-demand images; ensure your account is entitled / billing OK).
+tier0_ec2_rhel_major_version: 9
+tier0_ec2_rhel_ami_owner: "309956199498"
+
+# Windows Server AMI discovery (Amazon-owned Windows_Server-*-English-Full-Base-*).
+tier0_ec2_windows_server_version: "2022"
+tier0_ec2_windows_ami_owner: amazon
+
+# Default wait for Windows is longer than Linux unless vm.wait_timeout is set.
+tier0_ec2_windows_wait_timeout: 1200
+tier0_ec2_linux_wait_timeout: 600

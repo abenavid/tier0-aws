@@ -1,0 +1,29 @@
+---
+- name: Optional S3 bucket for logs / remote state
+  when: tier0_s3_log_bucket_enabled | bool
+  block:
+    - name: Require bucket name when S3 role is enabled
+      ansible.builtin.assert:
+        that:
+          - tier0_s3_bucket_name | default('') | length > 0
+        fail_msg: Set tier0_s3_bucket_name when tier0_s3_log_bucket_enabled is true.
+
+    - name: Create bucket with block public access
+      amazon.aws.s3_bucket:
+        name: "{{ tier0_s3_bucket_name }}"
+        state: present
+        versioning: "{{ tier0_s3_versioning }}"
+        encryption: "{{ tier0_s3_encryption if (tier0_s3_encryption | default('') | length > 0) else omit }}"
+        public_access:
+          block_public_acls: true
+          block_public_policy: true
+          ignore_public_acls: true
+          restrict_public_buckets: true
+        tags: "{{ {'Name': tier0_s3_bucket_name, 'Tier': 'tier0'} | combine(tier0_s3_bucket_tags) }}"
+
+    - name: Attach example bucket policy template (deny insecure transport)
+      amazon.aws.s3_bucket:
+        name: "{{ tier0_s3_bucket_name }}"
+        state: present
+        policy: "{{ lookup('template', 'deny_insecure_transport.json.j2') }}"
+      when: tier0_s3_attach_policy_template | bool

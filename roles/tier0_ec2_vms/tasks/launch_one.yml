@@ -1,0 +1,60 @@
+---
+- name: Normalize OS family for this VM (rhel | windows)
+  ansible.builtin.set_fact:
+    tier0_ec2_vm_os_normalized: "{{ vm.os | default('rhel') | lower }}"
+
+- name: Resolve AMI (explicit, RHEL lookup, or Windows lookup)
+  ansible.builtin.include_tasks: resolve_ami.yml
+
+- name: Resolve subnet for this VM
+  ansible.builtin.set_fact:
+    tier0_ec2_vm_subnet_id: >-
+      {{ vm.subnet_id if (vm.subnet_id | default('') | length > 0) else (
+      tier0_public_subnet_ids[0] if (vm.subnet_placement | default('private_first')) == 'public_first' else
+      tier0_private_subnet_ids[0] if (vm.subnet_placement | default('private_first')) == 'private_first' else
+      tier0_public_subnet_ids[vm.subnet_index | default(0)] if (vm.subnet_placement | default('private_first')) == 'public_index' else
+      tier0_private_subnet_ids[vm.subnet_index | default(0)] if (vm.subnet_placement | default('private_first')) == 'private_index' else
+      tier0_private_subnet_ids[0] ) }}
+
+- name: Resolve security groups for this VM
+  ansible.builtin.set_fact:
+    tier0_ec2_vm_security_groups: >-
+      {{ vm.security_groups if (vm.security_groups | default([]) | length > 0) else (
+      [tier0_placeholder_internal_sg_id] if tier0_ec2_default_to_placeholder_sg | bool else [] ) }}
+
+- name: Require security groups when not using defaults
+  ansible.builtin.assert:
+    that:
+      - tier0_ec2_vm_security_groups | length > 0
+    fail_msg: >-
+      Define vm.security_groups or enable tier0_ec2_default_to_placeholder_sg (requires tier0_security_groups).
+
+- name: Compute default wait timeout by OS
+  ansible.builtin.set_fact:
+    tier0_ec2_vm_wait_timeout: >-
+      {{ (vm.wait_timeout if vm.wait_timeout is defined else (
+      tier0_ec2_windows_wait_timeout if tier0_ec2_vm_os_normalized == 'windows' else tier0_ec2_linux_wait_timeout)) | int }}
+
+- name: Launch or update EC2 instance ({{ vm.name }})
+  amazon.aws.ec2_instance:
+    name: "{{ vm.name }}"
+    image_id: "{{ tier0_ec2_vm_ami }}"
+    instance_type: "{{ vm.instance_type }}"
+    state: "{{ vm.state | default('running') }}"
+    wait: "{{ vm.wait | default(true) }}"
+    wait_timeout: "{{ tier0_ec2_vm_wait_timeout | int }}"
+    key_name: "{{ vm.key_name if (vm.key_name | default('') | length > 0) else omit }}"
+    iam_instance_profile: "{{ vm.iam_instance_profile if (vm.iam_instance_profile | default('') | length > 0) else omit }}"
+    user_data: "{{ vm.user_data if (vm.user_data | default('') | length > 0) else omit }}"
+    metadata_options: "{{ {'http_endpoint': 'enabled', 'http_tokens': 'required', 'http_put_response_hop_limit': 1} if (vm.imdsv2_required | default(tier0_ec2_imdsv2_required) | bool) else omit }}"
+    network_interfaces:
+      - device_index: 0
+        subnet_id: "{{ tier0_ec2_vm_subnet_id }}"
+        groups: "{{ tier0_ec2_vm_security_groups }}"
+        assign_public_ip: "{{ vm.assign_public_ip | default(false) }}"
+    tags:
+      Name: "{{ vm.name }}"
+      Tier: tier0
+      tier0/component: vm
+      tier0/os: "{{ tier0_ec2_vm_os_normalized }}"
+    purge_tags: false

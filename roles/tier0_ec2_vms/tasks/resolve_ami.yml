@@ -1,0 +1,86 @@
+---
+# Sets tier0_ec2_vm_ami from vm.ami or from ec2_ami_info (RHEL / Windows).
+
+- name: Use explicit AMI from vm.ami
+  ansible.builtin.set_fact:
+    tier0_ec2_vm_ami: "{{ vm.ami }}"
+  when: vm.ami | default('') | length > 0
+
+- name: Build RHEL AMI name filter
+  ansible.builtin.set_fact:
+    tier0_ec2_rhel_ami_filter_name: >-
+      {{
+        vm.rhel_ami_name_glob
+        if (vm.rhel_ami_name_glob | default('') | length > 0)
+        else (
+          'RHEL-' ~ (vm.rhel_major_version | default(tier0_ec2_rhel_major_version) | string) ~ '*aarch64*'
+          if (vm.architecture | default('x86_64') | lower == 'arm64')
+          else 'RHEL-' ~ (vm.rhel_major_version | default(tier0_ec2_rhel_major_version) | string) ~ '*x86_64*'
+        )
+      }}
+  when: vm.ami | default('') | length == 0 and tier0_ec2_vm_os_normalized == 'rhel'
+
+- name: Discover latest RHEL AMI
+  amazon.aws.ec2_ami_info:
+    owners:
+      - "{{ vm.rhel_ami_owner | default(tier0_ec2_rhel_ami_owner) }}"
+    filters:
+      name: "{{ tier0_ec2_rhel_ami_filter_name }}"
+      architecture: "{{ vm.architecture | default('x86_64') }}"
+      state: available
+      virtualization-type: hvm
+  register: tier0_ec2_ami_lookup_rhel
+  when: vm.ami | default('') | length == 0 and tier0_ec2_vm_os_normalized == 'rhel'
+
+- name: Ensure RHEL AMI lookup matched an image
+  ansible.builtin.assert:
+    that:
+      - tier0_ec2_ami_lookup_rhel.images | length > 0
+    fail_msg: >-
+      No RHEL AMI for filters owner={{ vm.rhel_ami_owner | default(tier0_ec2_rhel_ami_owner) }}
+      name={{ tier0_ec2_rhel_ami_filter_name }} arch={{ vm.architecture | default('x86_64') }}.
+      Set vm.ami explicitly or adjust rhel_major_version / rhel_ami_name_glob / architecture.
+  when: vm.ami | default('') | length == 0 and tier0_ec2_vm_os_normalized == 'rhel'
+
+- name: Set AMI from RHEL lookup
+  ansible.builtin.set_fact:
+    tier0_ec2_vm_ami: "{{ (tier0_ec2_ami_lookup_rhel.images | sort(attribute='creation_date') | last).image_id }}"
+  when: vm.ami | default('') | length == 0 and tier0_ec2_vm_os_normalized == 'rhel'
+
+- name: Build Windows AMI name filter
+  ansible.builtin.set_fact:
+    tier0_ec2_windows_ami_filter_name: >-
+      {{
+        vm.windows_ami_name_glob
+        if (vm.windows_ami_name_glob | default('') | length > 0)
+        else (
+          'Windows_Server-' ~ (vm.windows_server_version | default(tier0_ec2_windows_server_version) | string) ~ '-English-Full-Base-*'
+        )
+      }}
+  when: vm.ami | default('') | length == 0 and tier0_ec2_vm_os_normalized == 'windows'
+
+- name: Discover latest Windows Server AMI
+  amazon.aws.ec2_ami_info:
+    owners:
+      - "{{ vm.windows_ami_owner | default(tier0_ec2_windows_ami_owner) }}"
+    filters:
+      name: "{{ tier0_ec2_windows_ami_filter_name }}"
+      architecture: "{{ vm.architecture | default('x86_64') }}"
+      state: available
+  register: tier0_ec2_ami_lookup_windows
+  when: vm.ami | default('') | length == 0 and tier0_ec2_vm_os_normalized == 'windows'
+
+- name: Ensure Windows AMI lookup matched an image
+  ansible.builtin.assert:
+    that:
+      - tier0_ec2_ami_lookup_windows.images | length > 0
+    fail_msg: >-
+      No Windows AMI for filters owner={{ vm.windows_ami_owner | default(tier0_ec2_windows_ami_owner) }}
+      name={{ tier0_ec2_windows_ami_filter_name }} arch={{ vm.architecture | default('x86_64') }}.
+      Set vm.ami explicitly or adjust windows_server_version / windows_ami_name_glob.
+  when: vm.ami | default('') | length == 0 and tier0_ec2_vm_os_normalized == 'windows'
+
+- name: Set AMI from Windows lookup
+  ansible.builtin.set_fact:
+    tier0_ec2_vm_ami: "{{ (tier0_ec2_ami_lookup_windows.images | sort(attribute='creation_date') | last).image_id }}"
+  when: vm.ami | default('') | length == 0 and tier0_ec2_vm_os_normalized == 'windows'

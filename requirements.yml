@@ -1,0 +1,9 @@
+---
+# Pin collections for reproducible installs. Bump intentionally after testing.
+# Install: ansible-galaxy collection install -r requirements.yml
+collections:
+  # Versions verified installable from Galaxy (community.aws 8.0.2 was unavailable).
+  - name: amazon.aws
+    version: 8.2.3
+  - name: community.aws
+    version: 8.1.0

@@ -1,0 +1,14 @@
+---
+- name: Optional CMK with alias (rotation off by default)
+  when: tier0_kms_cmk_enabled | bool
+  block:
+    - name: Create KMS key and alias
+      amazon.aws.kms_key:
+        alias: "{{ tier0_kms_alias }}"
+        description: Tier 0 placeholder CMK ({{ tier0_name_prefix }})
+        enabled: true
+        enable_key_rotation: "{{ tier0_kms_enable_key_rotation | bool }}"
+        state: present
+        tags:
+          Tier: tier0
+          Name: "{{ tier0_name_prefix }}-kms"

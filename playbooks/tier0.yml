@@ -1,0 +1,40 @@
+---
+# Tier 0: account-level foundation + shared networking primitives (no app workloads).
+# Safe default: VPC + IAM placeholders only. Flip booleans in group_vars or extra-vars for Phase 2.
+#
+# Examples:
+#   ansible-galaxy collection install -r requirements.yml
+#   export AWS_PROFILE=your-dev-profile
+#   ansible-playbook playbooks/tier0.yml --check
+#   ansible-playbook playbooks/tier0.yml --tags vpc
+#   ansible-playbook playbooks/tier0.yml --tags iam
+#   ansible-playbook playbooks/tier0.yml --tags vpc,security_groups,vms
+#
+- name: Tier 0 AWS foundation (scaffold)
+  hosts: tier0
+  connection: local
+  gather_facts: false
+  module_defaults:
+    group/aws:
+      region: "{{ tier0_aws_region }}"
+  roles:
+    - role: tier0_vpc
+      tags: [vpc, tier0]
+    - role: tier0_security_groups
+      tags: [vpc, security_groups, tier0]
+    - role: tier0_ec2_vms
+      tags: [vms, ec2, compute, tier0]
+    - role: tier0_vpc_endpoints
+      tags: [endpoints, vpc, tier0]
+    - role: tier0_iam
+      tags: [iam, tier0]
+    - role: tier0_s3
+      tags: [logging, s3, tier0]
+    - role: tier0_kms
+      tags: [kms, tier0]
+    - role: tier0_cloudtrail
+      tags: [logging, cloudtrail, tier0]
+    - role: tier0_config
+      tags: [logging, config, tier0]
+    - role: tier0_security_services
+      tags: [security, guardduty, security_hub, inspector, tier0]

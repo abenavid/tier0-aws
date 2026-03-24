@@ -1,0 +1,23 @@
+---
+# No GuardDuty / Security Hub / Inspector resources are created here (org-wide or delegated admin patterns).
+- name: GuardDuty enablement not implemented in this scaffold
+  ansible.builtin.debug:
+    msg: >-
+      tier0_guardduty_enabled=true: enable via Organizations, delegated administrator, or a dedicated playbook;
+      this tier0 scaffold intentionally does not call GuardDuty APIs.
+    verbosity: 1
+  when: tier0_guardduty_enabled | bool
+
+- name: Security Hub enablement not implemented in this scaffold
+  ansible.builtin.debug:
+    msg: >-
+      tier0_security_hub_enabled=true: enable centrally (e.g. Organization configuration) outside this repo.
+    verbosity: 1
+  when: tier0_security_hub_enabled | bool
+
+- name: Amazon Inspector enablement not implemented in this scaffold
+  ansible.builtin.debug:
+    msg: >-
+      tier0_inspector_enabled=true: enable Inspector v2 via account/Org workflows; not automated here.
+    verbosity: 1
+  when: tier0_inspector_enabled | bool
