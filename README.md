@@ -1,10 +1,41 @@
 # Tier 0 AWS (Ansible scaffold)
 
-Minimal [Ansible](https://docs.ansible.com/) layout for **Tier 0** AWS: account-level foundation and shared networking primitives (VPC, baseline IAM placeholders, optional logging/KMS/S3, **optional gated EC2 VMs**). It does **not** deploy application patterns (no ECS/EKS, RDS, ACM issuance, or Route53 association).
+Minimal [Ansible](https://docs.ansible.com/) layout for **Tier 0** AWS: account-level foundation and shared networking primitives (VPC, baseline IAM placeholders, optional logging/KMS/S3, **optional gated EC2 VMs**). The playbook also encodes a **disaster recovery dependency stack** (bottom to top): each layer must be in a good state before the next tier can be recovered reliably. It does **not** ship full application patterns out of the box (no ECS/EKS, full RDS/Exchange/Citrix automation, ACM issuance, or Route53 association)—those slots are **stubs or templates** for you to implement.
+
+## Disaster recovery process
+
+**Principle.** Recovery is ordered like a stack: network and connectivity first, then storage and audit surfaces, then identity and shared services, then data platforms, then user access, then business applications, and finally automated checks that the stack is usable. If you bring up databases before DNS or VPC routes exist, cutover will fail or behave unpredictably; the role order in `playbooks/tier0.yml` reflects that dependency chain.
+
+**How automation fits.** [Ansible](https://docs.ansible.com/) runs on your controller against AWS APIs (`connection: local`). The role `orchestration_dotenv` optionally loads a repo-root `.env` into the play environment so the same runbooks work with your usual credential pattern; otherwise use `AWS_PROFILE` / standard SDK variables. That is the “automation and orchestration” side of the diagram: one ordered workflow instead of ad hoc console steps.
+
+**Layers in this repository.**
+
+| Order | Layer (concept) | What runs here |
+|------:|-----------------|----------------|
+| — | Automation | `orchestration_dotenv` (always, via `tags: [always]`) |
+| 1 | Network foundation | `networking_vpc`, `networking_security_groups`, `networking_vpc_endpoints`, plus **stubs** `networking_vpn`, `networking_load_balancers` |
+| 2 | Storage & backup / audit | `storage_kms`, `storage_s3`, **stubs** `storage_backup`, `storage_nas_files`, `compliance_cloudtrail`, `compliance_config` |
+| 3 | Identity & core infra | `identity_iam`, **stubs** `identity_directory`, `identity_dns`, `identity_ntp`, `identity_pki`, `identity_radius`, `identity_security_services` (GuardDuty/Hub/Inspector reminders only) |
+| 4 | Database & data services | **Stub** `database_relational` (RDS / SQL Server / Oracle / Exadata-shaped extension point) |
+| 5 | User access & remote | `access_ec2_vms`, **stub** `access_citrix_vdi` |
+| 6 | Business applications | **Stubs** `applications_exchange`, `applications_file_services`, `applications_line_of_business` |
+| 7 | Recovery validation | `validation_recovery` (API checks when `tier0_dr_validation_enabled=true`) |
+
+**Implemented vs stub.** Roles that create real AWS resources when you flip the right `tier0_*` variables are documented under [Safe default behavior](#safe-default-behavior) and [Phase 2 variables](#phase-2-variables-flip-when-ready). **Stub** roles default to doing nothing visible; if you set their `tier0_*_enabled` flag to `true`, they print a short **debug** message pointing at `templates/dr_extension_vars.yml.j2` or `templates/extra_vars.example.yml.j2` inside that role. Copy those outlines into `group_vars`, vault, or an extra-vars file and replace them with real tasks when you are ready—there is no second magic step.
+
+**Typical workflow.**
+
+1. **Prepare the controller:** Python venv with `boto3` / `botocore`, `ansible-galaxy collection install -r requirements.yml`, and inventory under `inventory/`.
+2. **Set context:** Edit `inventory/group_vars/all.yml` (region, CIDRs, gates). Keep secrets in vault or `.env` (not committed).
+3. **Dry run:** `ansible-playbook playbooks/tier0.yml --check` (or `make tier0-check` if you use the Makefile wrapper).
+4. **Apply:** Run the same without `--check` when satisfied. Use **`--tags`** to limit scope (for example `vpc` first, then `endpoints`), or **`--tags dr_layer_1_network`** through **`dr_layer_7_validation`** to align with recovery phases.
+5. **Validate:** After lower layers have run at least once, enable `tier0_dr_validation_enabled` and include `dr_layer_7_validation` (or run the full play) so Layer 7 can assert VPC (and optional SG) presence in the API.
+
+**Facts between roles.** Some roles depend on variables set earlier in the play (for example `tier0_vpc_id` from `networking_vpc`). If you use tags, run prerequisite tags first or run the full playbook—see the notes under [Tags](#tags).
 
 ## Layout
 
-Roles under `roles/` are named `<DR-layer>_<service>` (for example `networking_vpc`, `storage_s3`, `validation_recovery`). Additional **stub roles** mirror the DR dependency diagram (VPN, LB, backup, NAS, AD/DNS/NTP/PKI/RADIUS, databases, Citrix/VDI, Exchange, file services, line-of-business): each has `defaults/main.yml` with a `tier0_*_enabled` flag (default `false`) and `templates/*.j2` outlines—no cloud resources unless you extend the role.
+Roles under `roles/` are named `<layer>_<service>` (for example `networking_vpc`, `storage_s3`, `validation_recovery`). Stub roles mirror gaps in the DR diagram (VPN, load balancers, backup, NAS, AD/DNS/NTP/PKI/RADIUS, databases, Citrix/VDI, Exchange, file services, line-of-business): each has `defaults/main.yml` with a `tier0_*_enabled` flag (default `false`) and `templates/*.j2` outlines—no cloud resources unless you extend the role.
 
 ```text
 ansible.cfg
@@ -90,7 +121,7 @@ Everything “expensive” or security-product-related is behind booleans defaul
 | `logging`      | `storage_s3`, `compliance_cloudtrail`, `compliance_config` |
 | `endpoints`    | `networking_vpc_endpoints`                        |
 | `s3`, `kms`, `cloudtrail`, `config`, `security`, … | Finer-grained tags on roles (see `playbooks/tier0.yml`) |
-| `dr_layer_*` | Layer tags (`dr_layer_1_network` … `dr_layer_7_validation`) for recovery ordering |
+| `dr_layer_*`   | Layer tags (`dr_layer_1_network` … `dr_layer_7_validation`) for recovery ordering |
 
 Examples:
 
@@ -120,7 +151,7 @@ ansible-playbook playbooks/tier0.yml --tags vpc,security_groups,vms
 | `tier0_iam_operator_groups[].managed_policy_arns` | Attach read-only or operator AWS managed policy ARNs. |
 | `tier0_oidc_provider_*` + `tier0_oidc_provider_enabled` | **Stub only** in pinned collections: no OIDC provider resource is created; use Console/TF/CFN or extend the playbooks. |
 
-`examples/tier0-extra-vars-all-gates-false.yml` lists the gate variables explicitly set to false for copy/paste clarity.
+`examples/tier0-extra-vars-all-gates-false.yml` lists the gate variables explicitly set to false for copy/paste clarity. DR **stub** toggles (`tier0_networking_vpn_enabled`, `tier0_database_relational_enabled`, and the other `tier0_*_stub_enabled` / related keys) live in `inventory/group_vars/all.yml`; turning them on does not provision resources—it only prints guidance unless you extend those roles (see [Disaster recovery process](#disaster-recovery-process)).
 
 ## Security notes
 
@@ -137,4 +168,6 @@ ansible-galaxy collection install -r requirements.yml
 export AWS_PROFILE=dev-tier0
 ansible-playbook playbooks/tier0.yml --check
 ansible-playbook playbooks/tier0.yml -e @examples/tier0-extra-vars-all-gates-false.yml --check
+# Layer-aligned run: network foundation, then validation (requires VPC facts from a prior apply or full run)
+ansible-playbook playbooks/tier0.yml --tags dr_layer_1_network,dr_layer_7_validation -e tier0_dr_validation_enabled=true
 ```
